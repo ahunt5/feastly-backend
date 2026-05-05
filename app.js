@@ -35,5 +35,7 @@ app.use((err, req, res, next) => {
 
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(500).json({ message: "Sorry! Something went wrong." });
+  res
+    .status(err.status || 500)
+    .json({ message: err.message || "Sorry! Something went wrong." });
 });

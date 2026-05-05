@@ -14,6 +14,16 @@ export const getAllAllergies = async () => {
   return rows;
 };
 
+export async function getAllergiesByUserId(id) {
+  const sql = `SELECT allergy.name
+       FROM user_allergies
+       JOIN allergies allergy ON allergy.id = user_allergies.allergy_id
+       WHERE user_allergies.user_id = $1`;
+
+  const { rows } = await db.query(sql, [id]);
+  return rows;
+}
+
 /**
  * Get a single allergy by ID.
  * @param {number} id - Allergy ID
@@ -96,3 +106,38 @@ export const deleteAllergy = async (id) => {
 
   return allergy;
 };
+
+export async function createUserAllergy(userId, allergyId) {
+  const sql = `
+    INSERT INTO user_allergies
+    (user_id, allergy_id)
+    VALUES ($1, $2)
+    RETURNING *
+  `;
+  const { rows } = await db.query(sql, [userId, allergyId]);
+  return rows[0];
+}
+
+export async function deleteUserAllergy(userId) {
+  const sql = `
+  DELETE FROM user_allergies
+  WHERE user_id = $1
+  `;
+  await db.query(sql, [userId]);
+  return;
+}
+
+export async function replaceUserAllergens(userId, names) {
+  await db.query(`DELETE FROM user_allergies WHERE user_id = $1`, [userId]);
+  if (!names.length) return [];
+  const sql = `
+    INSERT INTO user_allergies (user_id, allergy_id)
+    SELECT $1, allergies.id
+    FROM allergies
+    WHERE allergies.name = ANY($2::text[])
+    ON CONFLICT (user_id, allergy_id) DO NOTHING
+    RETURNING *
+  `;
+  const { rows } = await db.query(sql, [userId, names]);
+  return rows;
+}

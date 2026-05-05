@@ -11,7 +11,11 @@
    Drops all tables safely before recreating schema.
    CASCADE ensures dependent tables are also removed.
    ========================================================= */
+DROP TABLE IF EXISTS user_cuisines CASCADE;
+DROP TABLE IF EXISTS cuisines CASCADE;
+DROP TABLE IF EXISTS cooking_preferences CASCADE;
 DROP TABLE IF EXISTS user_diets CASCADE;
+DROP TABLE IF EXISTS nutrition_targets CASCADE;
 DROP TABLE IF EXISTS diets CASCADE;
 DROP TABLE IF EXISTS user_allergies CASCADE;
 DROP TABLE IF EXISTS allergies CASCADE;
@@ -35,7 +39,6 @@ CREATE TABLE users (
     password VARCHAR(255) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-
 /* =========================================================
    INGREDIENTS
    Stores nutritional information for individual ingredients.
@@ -49,7 +52,6 @@ CREATE TABLE ingredients (
     carbs INT NOT NULL CHECK (carbs >= 0),
     fat INT NOT NULL CHECK (fat >= 0)
 );
-
 /* =========================================================
    MEALS
    Represents a meal logged by a user on a specific date.
@@ -63,9 +65,9 @@ CREATE TABLE meals (
         meal_type IN ('breakfast', 'lunch', 'dinner', 'snack')
     ),
     name VARCHAR(255),
+    cooking_instructions TEXT,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
-
 /* =========================================================
    MEAL_INGREDIENTS
    Join table linking meals and ingredients.
@@ -81,7 +83,6 @@ CREATE TABLE meal_ingredients (
     FOREIGN KEY (ingredient_id) REFERENCES ingredients(id) ON DELETE CASCADE,
     UNIQUE (meal_id, ingredient_id)
 );
-
 /* =========================================================
    SAVED_MEALS
    Stores reusable user-defined meal templates.
@@ -97,7 +98,6 @@ CREATE TABLE saved_meals (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
-
 /* =========================================================
    SAVED_MEAL_INGREDIENTS
    Join table linking reusable saved meals to ingredients.
@@ -112,7 +112,6 @@ CREATE TABLE saved_meal_ingredients (
     FOREIGN KEY (ingredient_id) REFERENCES ingredients(id) ON DELETE CASCADE,
     UNIQUE (saved_meal_id, ingredient_id)
 );
-
 /* =========================================================
    DAILY_TOTALS
    Stores aggregated nutritional values per user per day.
@@ -130,7 +129,6 @@ CREATE TABLE daily_totals (
     UNIQUE (user_id, date),  -- ensures only one total per day
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
-
 /* =========================================================
    ALLERGIES
    Master reference table containing all possible allergens.
@@ -140,7 +138,6 @@ CREATE TABLE allergies (
     id SERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL UNIQUE
 );
-
 /* =========================================================
    USER_ALLERGIES
    Join table linking users to their allergies.
@@ -191,7 +188,6 @@ CREATE TABLE ai_requests (
     estimated_carbs INT CHECK (estimated_carbs >= 0),
     estimated_fat INT CHECK (estimated_fat >= 0)
 );
-
 /* =========================================================
    CONSTRAINTS: PREVENT DUPLICATES
    Ensures users cannot assign the same allergy or diet twice.
@@ -201,3 +197,54 @@ ADD CONSTRAINT unique_user_allergy UNIQUE (user_id, allergy_id);
 
 ALTER TABLE user_diets
 ADD CONSTRAINT unique_user_diet UNIQUE (user_id, diet_id);
+
+CREATE TABLE IF NOT EXISTS nutrition_targets (
+    id             SERIAL PRIMARY KEY,
+    user_id        INT NOT NULL UNIQUE,
+    calories       INT NOT NULL DEFAULT 2000 CHECK (calories >= 0),
+    protein        INT NOT NULL DEFAULT 50  CHECK (protein >= 0),
+    carbs          INT NOT NULL DEFAULT 300  CHECK (carbs >= 0),
+    fat            INT NOT NULL DEFAULT 65   CHECK (fat >= 0),
+    cholesterol    INT NOT NULL DEFAULT 300 CHECK (cholesterol >= 0),
+    fiber          INT NOT NULL DEFAULT 25 CHECK (fiber >= 0),
+    sodium         INT NOT NULL DEFAULT 2400 CHECK (sodium >= 0),
+    updated_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+/* ---------------------------------------------------------
+   COOKING_PREFERENCES
+   Stores per-user cooking style settings.
+   One record per user (upserted on save).
+   --------------------------------------------------------- */
+CREATE TABLE IF NOT EXISTS cooking_preferences (
+    id           SERIAL PRIMARY KEY,
+    user_id      INT NOT NULL UNIQUE,
+    serving_size VARCHAR(10)  NOT NULL DEFAULT '1'
+                     CHECK (serving_size IN ('1', '2', '3', '4', '5+')),
+    skill_level  VARCHAR(20)  NOT NULL DEFAULT 'Beginner'
+                     CHECK (skill_level IN ('Beginner', 'Intermediate', 'Advanced', 'Pro Chef')),
+    max_cook_time VARCHAR(20) NOT NULL DEFAULT 'Under 15 min'
+                     CHECK (max_cook_time IN ('Under 15 min', 'Under 30 min', 'Under 1 hour', 'No limit')),
+    updated_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+/* ---------------------------------------------------------
+   CUISINES
+   Master reference table for cuisine types.
+   --------------------------------------------------------- */
+CREATE TABLE IF NOT EXISTS cuisines (
+    id   SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE
+);
+/* ---------------------------------------------------------
+   USER_CUISINES
+   Join table linking users to their preferred cuisines.
+   --------------------------------------------------------- */
+CREATE TABLE IF NOT EXISTS user_cuisines (
+    id         SERIAL PRIMARY KEY,
+    user_id    INT NOT NULL,
+    cuisine_id INT NOT NULL,
+    FOREIGN KEY (user_id)    REFERENCES users(id)    ON DELETE CASCADE,
+    FOREIGN KEY (cuisine_id) REFERENCES cuisines(id) ON DELETE CASCADE,
+    CONSTRAINT unique_user_cuisine UNIQUE (user_id, cuisine_id)
+);

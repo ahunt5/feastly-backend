@@ -3,14 +3,33 @@ import {
   getAllDailyTotals,
   getDailyTotalById,
   getDailyTotalByUserAndDate,
+  getComputedDailyTotalByUserAndDate,
   createDailyTotal,
   updateDailyTotal,
   deleteDailyTotal,
 } from "#db/queries/dailyTotals";
 import requireBody from "#middleware/requireBody";
+import requireUser from "#middleware/requireUser";
 
 const router = express.Router();
 export default router;
+
+router.get("/me/date/:date", requireUser, async (req, res) => {
+  const { date } = req.params;
+  const dailyTotal = await getComputedDailyTotalByUserAndDate(req.user.id, date);
+
+  res.send(dailyTotal);
+});
+
+router.get("/me/today", requireUser, async (req, res) => {
+  const today = new Date().toISOString().split("T")[0];
+  const dailyTotal = await getComputedDailyTotalByUserAndDate(
+    req.user.id,
+    today,
+  );
+
+  res.send(dailyTotal);
+});
 
 /**
  * GET /api/daily-totals

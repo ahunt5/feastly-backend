@@ -1,6 +1,6 @@
 import express from "express";
 import {
-  getAllMeals,
+  getAllMealsForUser,
   getMealWithIngredients,
   getMealById,
   createMeal,
@@ -22,7 +22,7 @@ export default router;
 router.use(requireUser);
 
 router.get("/", async (req, res) => {
-  const meals = await getAllMeals(req.user.id);
+  const meals = await getAllMealsForUser(req.user.id);
   res.send(meals);
 });
 
@@ -54,7 +54,7 @@ router.get("/:id/full", async (req, res) => {
  */
 router.get("/:id", async (req, res) => {
   const id = Number(req.params.id);
-  const meal = await getMealById(id);
+  const meal = await getMealById(id, req.user.id);
 
   if (!meal) {
     return res.status(404).send("Meal not found.");
@@ -78,9 +78,15 @@ router.get("/:id", async (req, res) => {
  */
 router.post("/", requireBody(["mealDate", "mealType"]), async (req, res) => {
   const userId = req.user.id;
-  const { mealDate, mealType } = req.body;
+  const { mealDate, mealType, name = null, cookingInstructions = null } = req.body;
 
-  const meal = await createMeal(userId, mealDate, mealType);
+  const meal = await createMeal(
+    userId,
+    mealDate,
+    mealType,
+    name,
+    cookingInstructions,
+  );
 
   res.status(201).send(meal);
 });
@@ -97,7 +103,7 @@ router.post("/", requireBody(["mealDate", "mealType"]), async (req, res) => {
  */
 router.put("/:id", requireBody(["mealDate", "mealType"]), async (req, res) => {
   const id = Number(req.params.id);
-  const existingMeal = await getMealById(id);
+  const existingMeal = await getMealById(id, req.user.id);
 
   if (!existingMeal) {
     return res.status(404).send("Meal not found.");
@@ -107,8 +113,14 @@ router.put("/:id", requireBody(["mealDate", "mealType"]), async (req, res) => {
     return res.status(403).send("You do not have access to this meal.");
   }
 
-  const { mealDate, mealType } = req.body;
-  const meal = await updateMeal(id, mealDate, mealType);
+  const { mealDate, mealType, cookingInstructions = null } = req.body;
+  const meal = await updateMeal(
+    id,
+    req.user.id,
+    mealDate,
+    mealType,
+    cookingInstructions,
+  );
 
   res.send(meal);
 });
